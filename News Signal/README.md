@@ -102,3 +102,46 @@ for private variations.
 - Bag-of-words is far weaker than the paper's E5-Mistral embeddings, and the
   "pure news" purge here only removes a sector's average tone, not the
   characteristic-predictable component.
+
+## Assumptions
+
+**Data**
+- Alpaca news (Benzinga, fiscal.ai) is complete and timestamped at publication;
+  only articles that tag a current S&P 500 member are used.
+- The sector map is today's membership (survivorship bias); a ticker's sector
+  never changes.
+- Daily closes are Alpaca SIP, split- and dividend-adjusted; returns are
+  close to close.
+
+**Timing**
+- Every session closes at 16:00 ET (half days are ignored). News published by
+  the close is tradable at that close; later news rolls to the next session.
+- Positions trade at the close price, with no market impact.
+
+**Classifiers**
+- Bag-of-words tone labels are the tagged stocks' same-session return versus
+  SPY, so the label partly reflects moves made before the article.
+- Jev answers are zero-shot and not point-in-time: its training cutoff is not
+  published, so backtests before its 2026-10-14 release may contain look-ahead.
+
+**Hedging**
+- Each beta follows a random walk with fixed `delta` / `obs_var` (not tuned).
+  A missing price carries the last estimate forward.
+- Abnormal return = return - prior-day beta x benchmark (SPY, or the stock's
+  own sector ETF). Hedge-leg trading costs are not charged in the equity
+  strategy.
+
+**Strategies**
+- Equity strategy: each day's news names form a dollar-neutral cohort weighted
+  by the z-scored tone, held for N sessions with 1/N of capital, at gross 1.
+  Costs are 5 bps on stock turnover. Shorts are always available with no
+  borrow fee.
+- Options are model-priced, not backtested on quotes: implied vol = trailing
+  21-day realized vol x 1.2 at entry and x 0.9 of that at exit (Black-Scholes),
+  with no skew or term structure, no dividends, a 4% rate, a 3% half-spread per
+  leg, and European exercise.
+
+**Statistics**
+- t-stats cluster by date, but overlapping multi-day windows still overstate
+  them. Several horizons and variants were tried on the same 6 months, so the
+  best results are subject to selection.

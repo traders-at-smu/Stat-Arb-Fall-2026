@@ -15,6 +15,9 @@ def kalman_beta(y, x, delta, obs_var, init_beta=1.0, init_var=1.0):
     for t in range(len(y)):
         cov = cov + process
         path[t] = state[1]
+        # Missing prices (pre-listing, halts) predict forward without update
+        if not (np.isfinite(y[t]) and np.isfinite(x[t])):
+            continue
         h = np.array([1.0, x[t]])
         err = y[t] - h @ state
         gain = cov @ h / (h @ cov @ h + obs_var)

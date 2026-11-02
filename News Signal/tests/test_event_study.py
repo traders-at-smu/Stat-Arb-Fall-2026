@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from news_signal.event_study import (add_returns, bucket_table, fama_macbeth,
                                      sector_events, stock_events)
-from news_signal.reversion import run_reversion
+from news_signal.reversion import build_panels, run_reversion
 from tests.test_research import SECTOR_OF, small_settings, synthetic_market
 
 DAYS = pd.date_range('2026-01-05', periods=6, freq='B')
@@ -78,9 +78,10 @@ def test_run_reversion_produces_stock_and_sector_tables():
         'novelty': 0.5, 'topic': 'earnings'})
     settings = small_settings()
     settings['event_study'].update(min_obs=3, sector_min_obs=2)
-    out = run_reversion(news, closes, SECTOR_OF, settings, jev)
-    assert {'stock_by_tone', 'stock_by_reaction', 'stock_regression',
-            'sector_by_tone', 'sector_regression'} <= set(out)
-    assert 'reaction' in out['stock_regression'].index
-    by_tone = out['stock_by_tone']
+    panels = build_panels(news, closes, SECTOR_OF, settings, jev)
+    out = run_reversion(panels, settings)
+    assert {'stock_vs_spy_by_tone', 'stock_vs_sector_by_tone',
+            'stock_vs_spy_regression', 'sector_vs_spy_by_tone'} <= set(out)
+    assert 'reaction' in out['stock_vs_sector_regression'].index
+    by_tone = out['stock_vs_spy_by_tone']
     assert by_tone['reaction'].iloc[0] < 0 < by_tone['reaction'].iloc[-1]

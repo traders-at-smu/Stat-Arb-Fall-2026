@@ -12,7 +12,8 @@ from news_signal.jev import score_articles
 from news_signal.labels import split_symbols
 from news_signal.live import live_targets
 from news_signal.research import run_research
-from news_signal.reversion import run_reversion
+from news_signal.reversion import build_panels, run_reversion
+from news_signal.strategies import run_equities, run_options
 from news_signal.rss import update_archive
 from news_signal.yahoo import update_yahoo_archive
 
@@ -89,16 +90,25 @@ def backtest(settings, sector_of):
     print(out['summary'].round(4).to_string())
 
 
+def write_tables(tables, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, table in tables.items():
+        table.to_csv(folder / f'{name}.csv')
+        print(f'\n== {name}\n{table.round(4).to_string()}')
+
+
 def events(settings, sector_of):
+    # Event study, equity strategy (vs SPY and vs sector) and options
     news, closes = load_cache(settings)
     jev = pd.read_csv(jev_cache(settings), dtype={'id': str})
-    out = run_reversion(news, closes, sector_of, settings, jev)
-    reports = resolve(settings['report_directory']) / 'events'
-    reports.mkdir(parents=True, exist_ok=True)
-    for name, table in out.items():
-        table.to_csv(reports / f'{name}.csv')
-        if name != 'events':
-            print(f'\n== {name}\n{table.round(4).to_string()}')
+    panels = build_panels(news, closes, sector_of, settings, jev)
+    reports = resolve(settings['report_directory'])
+    write_tables(run_reversion(panels, settings), reports / 'events')
+    summary, daily = run_equities(panels, settings)
+    daily.to_csv(reports / 'equity_daily.csv')
+    write_tables({'equity_summary': summary,
+                  'options_summary': run_options(panels, closes, settings)},
+                 reports)
 
 
 def live(settings, sector_of):

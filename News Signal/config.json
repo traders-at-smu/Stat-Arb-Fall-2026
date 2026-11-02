@@ -132,12 +132,12 @@
     "hedge": "kalman",
     "horizons": [
       1,
-      2,
-      3,
       5,
-      10
+      10,
+      21,
+      42
     ],
-    "regression_horizon": 5,
+    "regression_horizon": 21,
     "tone_bins": [
       -1.01,
       -0.6,
@@ -150,5 +150,165 @@
     "sector_min_weight": 1.0,
     "min_obs": 20,
     "sector_min_obs": 6
+  },
+  "equity_strategy": {
+    "hold_sessions": [
+      10,
+      21,
+      42
+    ],
+    "min_names": 20,
+    "tone_weight": 1.0,
+    "reaction_weight": 0.0,
+    "cost_bps": 5.0
+  },
+  "options": {
+    "vol_window": 21,
+    "iv_markup": 1.2,
+    "exit_iv_ratio": 0.9,
+    "half_spread": 0.03,
+    "rate": 0.04,
+    "structures": {
+      "put10_call63_negative_news": {
+        "tone_range": [
+          -1.01,
+          -0.2
+        ],
+        "legs": [
+          {
+            "type": "put",
+            "moneyness": 1.0,
+            "expiry_sessions": 10,
+            "exit_sessions": 10,
+            "qty": 1
+          },
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "put10_call63_all_news": {
+        "tone_range": [
+          -1.01,
+          1.01
+        ],
+        "legs": [
+          {
+            "type": "put",
+            "moneyness": 1.0,
+            "expiry_sessions": 10,
+            "exit_sessions": 10,
+            "qty": 1
+          },
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "call10_put63_positive_news": {
+        "tone_range": [
+          0.6,
+          1.01
+        ],
+        "legs": [
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 10,
+            "exit_sessions": 10,
+            "qty": 1
+          },
+          {
+            "type": "put",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "call63_negative_news": {
+        "tone_range": [
+          -1.01,
+          -0.2
+        ],
+        "legs": [
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "call63_all_news": {
+        "tone_range": [
+          -1.01,
+          1.01
+        ],
+        "legs": [
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "short_put_spread_negative_news": {
+        "tone_range": [
+          -1.01,
+          -0.2
+        ],
+        "legs": [
+          {
+            "type": "put",
+            "moneyness": 0.95,
+            "expiry_sessions": 21,
+            "exit_sessions": 21,
+            "qty": -1
+          },
+          {
+            "type": "put",
+            "moneyness": 0.9,
+            "expiry_sessions": 21,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "short_put_spread_all_news": {
+        "tone_range": [
+          -1.01,
+          1.01
+        ],
+        "legs": [
+          {
+            "type": "put",
+            "moneyness": 0.95,
+            "expiry_sessions": 21,
+            "exit_sessions": 21,
+            "qty": -1
+          },
+          {
+            "type": "put",
+            "moneyness": 0.9,
+            "expiry_sessions": 21,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      }
+    }
   }
 }
