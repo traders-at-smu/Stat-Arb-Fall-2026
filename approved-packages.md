@@ -16,3 +16,11 @@
     - scrapy
     - pydantic
     - sql
+    - alpaca-py
+    - python-dotenv
+    - feedparser
+    - pytest
+    - yfinance
+    - laya
+    - torch
+    - transformers

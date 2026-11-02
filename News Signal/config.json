@@ -1,0 +1,557 @@
+{
+  "env_files": [
+    ".env",
+    "../.env"
+  ],
+  "data_directory": "data",
+  "report_directory": "reports",
+  "sector_map_path": "../Mean Reversion/data/source/sp500_sector_membership_map.csv",
+  "start": "2023-01-01",
+  "end": null,
+  "bar_feed": "sip",
+  "benchmark": "SPY",
+  "sector_etfs": {
+    "10": "XLE",
+    "15": "XLB",
+    "20": "XLI",
+    "25": "XLY",
+    "30": "XLP",
+    "35": "XLV",
+    "40": "XLF",
+    "45": "XLK",
+    "50": "XLC",
+    "55": "XLU",
+    "60": "XLRE"
+  },
+  "sp500_tagged_only": true,
+  "labels": {
+    "market_close": "16:00",
+    "tone_min_abs_return": 0.005
+  },
+  "classifier": {
+    "vocab_size": 20000,
+    "min_count": 5,
+    "max_df": 0.5,
+    "l2": 0.0001,
+    "max_iter": 300,
+    "burn_in_sessions": 250,
+    "retrain_every_sessions": 21
+  },
+  "signal": {
+    "halflife_sessions": 5,
+    "min_article_weight": 2.0,
+    "purge_sector_mean": true,
+    "demean_across_sectors": true
+  },
+  "hedge_methods": [
+    "none",
+    "rolling_ols",
+    "kalman"
+  ],
+  "kalman": {
+    "delta": 0.0001,
+    "obs_var": 1e-05,
+    "init_beta": 1.0,
+    "init_var": 1.0
+  },
+  "rolling_ols_window": 60,
+  "cost_bps": 2.0,
+  "live_lookback_days": 30,
+  "rss_feeds": {
+    "ft_myft": "https://www.ft.com/myft/following/f846d44b-661f-438e-afe0-91f47de4fa2a.rss",
+    "wsj_us_business": "https://feeds.content.dowjones.io/public/rss/WSJcomUSBusiness",
+    "wsj_markets": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+    "wsj_world": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
+    "wsj_technology": "https://feeds.content.dowjones.io/public/rss/RSSWSJD"
+  },
+  "jev": {
+    "start": "2026-05-01",
+    "api_key_env": "JEV_API_KEY",
+    "model": "jev-1.14.0",
+    "url": "https://api.typesafe.ai/v1/systemone",
+    "workers": 16,
+    "max_retries": 6,
+    "backoff_seconds": 1.0,
+    "tone_levels": [
+      "Very negative",
+      "Negative",
+      "Neutral",
+      "Positive",
+      "Very positive"
+    ],
+    "topics": {
+      "earnings": "Earnings and financial results",
+      "guidance": "Corporate guidance and outlook",
+      "analyst": "Analyst ratings, price targets and sentiment",
+      "distress": "Distress, bankruptcy, delisting or credit trouble",
+      "momentum": "Stock price moves, trading activity and unusual volume",
+      "corporate_action": "Mergers, buybacks, spin-offs and restructuring",
+      "leadership": "Executives, board and governance",
+      "growth": "Growth and demand trends",
+      "healthcare": "Biotech, pharma, trials and approvals",
+      "regulatory": "Regulatory and legal actions",
+      "sector_signal": "Industry or sector-wide developments",
+      "product": "Product launches and operations",
+      "other": "Anything else"
+    },
+    "topic_weights": {
+      "earnings": 1.0,
+      "guidance": 1.0,
+      "analyst": 1.0,
+      "distress": 1.0,
+      "momentum": -1.0,
+      "corporate_action": 1.0,
+      "leadership": 1.0,
+      "growth": 1.0,
+      "healthcare": 1.0,
+      "regulatory": 1.0,
+      "sector_signal": 1.0,
+      "product": 1.0,
+      "other": 1.0
+    },
+    "questions": [
+      "sector",
+      "tone"
+    ],
+    "short_sector_names": true
+  },
+  "yahoo": {
+    "news_count": 20,
+    "pause_seconds": 0.25,
+    "tickers": "sector_map"
+  },
+  "sector_names": {
+    "10": "Energy: oil, gas, coal, energy equipment",
+    "15": "Materials: chemicals, metals, mining, packaging",
+    "20": "Industrials: aerospace, defense, machinery, transport",
+    "25": "Consumer discretionary: retail, autos, hotels, leisure",
+    "30": "Consumer staples: food, beverages, household products",
+    "35": "Health care: pharma, biotech, devices, insurers",
+    "40": "Financials: banks, insurance, asset managers, payments",
+    "45": "Information technology: software, semiconductors, hardware",
+    "50": "Communication services: media, telecom, internet platforms",
+    "55": "Utilities: electric, gas and water utilities",
+    "60": "Real estate: REITs and property"
+  },
+  "event_study": {
+    "hedge": "kalman",
+    "horizons": [
+      1,
+      5,
+      10,
+      21,
+      42
+    ],
+    "regression_horizon": 21,
+    "tone_bins": [
+      -1.01,
+      -0.6,
+      -0.2,
+      0.2,
+      0.6,
+      1.01
+    ],
+    "reaction_quantiles": 5,
+    "sector_min_weight": 1.0,
+    "min_obs": 20,
+    "sector_min_obs": 6
+  },
+  "equity_strategy": {
+    "hold_sessions": [
+      10,
+      21,
+      42
+    ],
+    "min_names": 20,
+    "tone_weight": 1.0,
+    "reaction_weight": 0.0,
+    "cost_bps": 5.0
+  },
+  "options": {
+    "vol_window": 21,
+    "iv_markup": 1.2,
+    "exit_iv_ratio": 0.9,
+    "half_spread": 0.03,
+    "rate": 0.04,
+    "structures": {
+      "put10_call63_negative_news": {
+        "tone_range": [
+          -1.01,
+          -0.2
+        ],
+        "legs": [
+          {
+            "type": "put",
+            "moneyness": 1.0,
+            "expiry_sessions": 10,
+            "exit_sessions": 10,
+            "qty": 1
+          },
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "put10_call63_all_news": {
+        "tone_range": [
+          -1.01,
+          1.01
+        ],
+        "legs": [
+          {
+            "type": "put",
+            "moneyness": 1.0,
+            "expiry_sessions": 10,
+            "exit_sessions": 10,
+            "qty": 1
+          },
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "call10_put63_positive_news": {
+        "tone_range": [
+          0.6,
+          1.01
+        ],
+        "legs": [
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 10,
+            "exit_sessions": 10,
+            "qty": 1
+          },
+          {
+            "type": "put",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "call63_negative_news": {
+        "tone_range": [
+          -1.01,
+          -0.2
+        ],
+        "legs": [
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "call63_all_news": {
+        "tone_range": [
+          -1.01,
+          1.01
+        ],
+        "legs": [
+          {
+            "type": "call",
+            "moneyness": 1.0,
+            "expiry_sessions": 63,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "short_put_spread_negative_news": {
+        "tone_range": [
+          -1.01,
+          -0.2
+        ],
+        "legs": [
+          {
+            "type": "put",
+            "moneyness": 0.95,
+            "expiry_sessions": 21,
+            "exit_sessions": 21,
+            "qty": -1
+          },
+          {
+            "type": "put",
+            "moneyness": 0.9,
+            "expiry_sessions": 21,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      },
+      "short_put_spread_all_news": {
+        "tone_range": [
+          -1.01,
+          1.01
+        ],
+        "legs": [
+          {
+            "type": "put",
+            "moneyness": 0.95,
+            "expiry_sessions": 21,
+            "exit_sessions": 21,
+            "qty": -1
+          },
+          {
+            "type": "put",
+            "moneyness": 0.9,
+            "expiry_sessions": 21,
+            "exit_sessions": 21,
+            "qty": 1
+          }
+        ]
+      }
+    }
+  },
+  "alpaca_paper": true,
+  "normalize": {
+    "enabled": true,
+    "max_words": 60,
+    "keep_words": [
+      "not",
+      "no",
+      "nor",
+      "never",
+      "without",
+      "against",
+      "but",
+      "up",
+      "down",
+      "above",
+      "below",
+      "over",
+      "under",
+      "more",
+      "most",
+      "less",
+      "least",
+      "few",
+      "off",
+      "out",
+      "after",
+      "before",
+      "again",
+      "only",
+      "very",
+      "than",
+      "may",
+      "might",
+      "could",
+      "would",
+      "should",
+      "will",
+      "if",
+      "reportedly",
+      "according",
+      "until",
+      "because"
+    ],
+    "stopwords": [
+      "a",
+      "an",
+      "the",
+      "and",
+      "or",
+      "of",
+      "to",
+      "in",
+      "on",
+      "at",
+      "by",
+      "for",
+      "with",
+      "from",
+      "as",
+      "is",
+      "are",
+      "was",
+      "were",
+      "be",
+      "been",
+      "being",
+      "am",
+      "it",
+      "its",
+      "it's",
+      "this",
+      "that",
+      "these",
+      "those",
+      "there",
+      "here",
+      "which",
+      "who",
+      "whom",
+      "whose",
+      "what",
+      "when",
+      "where",
+      "while",
+      "how",
+      "why",
+      "has",
+      "have",
+      "had",
+      "having",
+      "do",
+      "does",
+      "did",
+      "doing",
+      "shall",
+      "can",
+      "must",
+      "i",
+      "me",
+      "my",
+      "we",
+      "our",
+      "ours",
+      "you",
+      "your",
+      "yours",
+      "he",
+      "him",
+      "his",
+      "she",
+      "her",
+      "hers",
+      "they",
+      "them",
+      "their",
+      "theirs",
+      "itself",
+      "themselves",
+      "about",
+      "into",
+      "through",
+      "during",
+      "between",
+      "also",
+      "just",
+      "so",
+      "such",
+      "then",
+      "too",
+      "each",
+      "both",
+      "all",
+      "any",
+      "some",
+      "other",
+      "own",
+      "same",
+      "per",
+      "via",
+      "said",
+      "says",
+      "announced",
+      "today",
+      "inc",
+      "inc.",
+      "corp",
+      "corp.",
+      "ltd",
+      "ltd.",
+      "plc",
+      "company",
+      "shares",
+      "stock"
+    ],
+    "boilerplate": [
+      "click here",
+      "read more",
+      "read the full article",
+      "see also:",
+      "benzinga pro",
+      "to add benzinga news as your preferred source",
+      "this article was generated",
+      "image source:",
+      "photo:",
+      "for more information",
+      "subscribe",
+      "sponsored",
+      "continue reading"
+    ]
+  },
+  "oos": {
+    "select_on": "in_sample",
+    "periods": {
+      "in_sample": [
+        "2024-01-01",
+        "2025-06-30"
+      ],
+      "out_of_sample": [
+        "2025-07-01",
+        "2026-04-30"
+      ],
+      "seen_in_jev_study": [
+        "2026-05-01",
+        "2026-11-02"
+      ]
+    }
+  },
+  "capacity": {
+    "aums": [
+      1000000.0,
+      5000000.0,
+      10000000.0,
+      25000000.0,
+      50000000.0,
+      100000000.0,
+      250000000.0,
+      500000000.0
+    ],
+    "impact_coef": 1.0,
+    "participation_limit": 0.05,
+    "adv_window": 20,
+    "vol_window": 21,
+    "cost_bps": 5.0
+  },
+  "laya": {
+    "start": "2024-01-01",
+    "model": "convaiinnovations/laya",
+    "device": "cuda",
+    "batch_size": 64
+  },
+  "signed_strategy": {
+    "benchmarks": [
+      "sector",
+      "spy"
+    ],
+    "holds": [
+      21,
+      42,
+      63,
+      126
+    ],
+    "centers": [
+      "none",
+      "trailing"
+    ],
+    "powers": [
+      0,
+      1
+    ],
+    "regime_windows": [
+      0,
+      126
+    ],
+    "center_window": 252,
+    "min_names": 20,
+    "cost_bps": 5.0,
+    "top_k": 5
+  }
+}

@@ -1,0 +1,15 @@
+# Credentials and machine-local configuration
+.env
+.env.*
+*.env
+!example.env
+config.local.json
+# Downloaded data and generated reports
+data/
+reports/
+*.csv
+# Environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/

@@ -1,0 +1,35 @@
+[project]
+name = "smu-news-signal"
+version = "0.1.0"
+description = "News-classified sector signals hedged to SPY with a Kalman beta"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "numpy>=2.0",
+  "pandas>=2.2",
+  "scipy>=1.13",
+  "alpaca-py>=0.43",
+  "python-dotenv>=1.0",
+  "feedparser>=6.0",
+  "requests>=2.31",
+  "yfinance>=0.2.54",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+laya = ["laya>=0.4.21", "torch>=2.4"]
+
+[tool.uv]
+package = false
+
+# CUDA build of torch on Windows/Linux; PyPI's default Windows wheel is CPU
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
