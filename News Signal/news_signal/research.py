@@ -12,7 +12,8 @@ from news_signal.signal import sector_scores, target_weights
 
 def prepare_articles(news, sessions, sector_of, returns, settings):
     lab = settings['labels']
-    articles = news.copy()
+    # Unique row labels; concatenated monthly caches each restart at zero
+    articles = news.reset_index(drop=True)
     articles['session'] = assign_session(articles['created_at'], sessions,
                                          lab['market_close'])
     articles = articles.dropna(subset=['session'])

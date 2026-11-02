@@ -33,6 +33,9 @@ def load_cache(settings):
                       for p in sorted((data / 'news').glob('*.csv'))])
     news['created_at'] = pd.to_datetime(news['created_at'], utc=True)
     closes = pd.read_csv(data / 'closes.csv', index_col=0, parse_dates=True)
+    # The cache can hold months outside the configured window
+    news = news[news['created_at'] >= pd.Timestamp(settings['start'],
+                                                   tz='UTC')]
     return news.drop_duplicates('id'), closes
 
 

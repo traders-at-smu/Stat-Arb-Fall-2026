@@ -3,7 +3,7 @@
   "data_directory": "data",
   "report_directory": "reports",
   "sector_map_path": "../Mean Reversion/data/source/sp500_sector_membership_map.csv",
-  "start": "2023-01-01",
+  "start": "2026-05-01",
   "end": null,
   "bar_feed": "sip",
   "benchmark": "SPY",
@@ -31,8 +31,8 @@
     "max_df": 0.5,
     "l2": 0.0001,
     "max_iter": 300,
-    "burn_in_sessions": 250,
-    "retrain_every_sessions": 21
+    "burn_in_sessions": 63,
+    "retrain_every_sessions": 10
   },
   "signal": {
     "halflife_sessions": 5,

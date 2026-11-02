@@ -56,6 +56,15 @@ def test_run_research_produces_reports_for_each_hedge():
     np.testing.assert_allclose(out['weights'].abs().sum(axis=1), 1)
 
 
+def test_run_research_handles_duplicate_row_labels():
+    news, closes = synthetic_market()
+    half = len(news) // 2
+    stacked = pd.concat([news.iloc[:half].reset_index(drop=True),
+                         news.iloc[half:].reset_index(drop=True)])
+    out = run_research(stacked, closes, SECTOR_OF, small_settings())
+    assert out['classifier']['sector_accuracy'] > 0.95
+
+
 def test_live_targets_hedge_with_latest_kalman_beta():
     news, closes = synthetic_market()
     last = closes.index[-1]
