@@ -7,10 +7,15 @@ import pandas as pd
 import requests
 
 from news_signal.news_model import article_text
+from news_signal.normalize import normalize_article
 
 
 def build_questions(sectors, cfg):
-    return {
+    # Every question resends its criteria, so the asked set and short sector
+    # names are the main cost levers; article text is a small share
+    if cfg.get('short_sector_names'):
+        sectors = {k: v.split(':')[0] for k, v in sectors.items()}
+    questions = {
         'sector': {
             'type': 'choice',
             'instructions': 'Which GICS sector is this news mainly about?',
@@ -35,6 +40,8 @@ def build_questions(sectors, cfg):
             'criteria': cfg['topics'],
         },
     }
+    asked = cfg.get('questions', list(questions))
+    return {name: questions[name] for name in asked}
 
 
 def ask(key, text, questions, cfg):
@@ -55,12 +62,22 @@ def parse_answer(body, cfg):
     top = len(cfg['tone_levels']) - 1
     row = {f'jev_{k}': v for k, v in a['sector']['probabilities'].items()}
     row['jev_tone'] = 2 * a['tone']['score'] / top - 1
-    row['novelty'] = a['novelty']['noul']
-    row['topic'] = a['topic']['choice']
+    # Questions left out of the schema get neutral values
+    row['novelty'] = a['novelty']['noul'] if 'novelty' in a else 1.0
+    row['topic'] = a['topic']['choice'] if 'topic' in a else 'other'
     return row
 
 
-def score_articles(articles, key, sectors, cfg, cache_path, flush_every=2000):
+def jev_text(articles, norm_cfg):
+    # Normalized text when enabled, otherwise raw headline plus summary
+    if not norm_cfg or not norm_cfg['enabled']:
+        return article_text(articles)
+    return [normalize_article(h, s, norm_cfg)
+            for h, s in zip(articles['headline'], articles['summary'])]
+
+
+def score_articles(articles, key, sectors, cfg, cache_path, flush_every=2000,
+                   norm_cfg=None):
     # Resumable: ids already in the cache are skipped, progress is flushed
     done = (pd.read_csv(cache_path, dtype={'id': str})
             if cache_path.exists() else pd.DataFrame({'id': []}))
@@ -76,7 +93,7 @@ def score_articles(articles, key, sectors, cfg, cache_path, flush_every=2000):
             print(f'jev {art_id}: {err}')
             return None
 
-    items = list(zip(todo['id'].astype(str), article_text(todo)))
+    items = list(zip(todo['id'].astype(str), jev_text(todo, norm_cfg)))
     with ThreadPoolExecutor(cfg['workers']) as pool:
         for i in range(0, len(items), flush_every):
             rows = [r for r in pool.map(one, items[i:i + flush_every]) if r]

@@ -5,7 +5,8 @@ import argparse
 
 import pandas as pd
 
-from news_signal.alpaca_data import fetch_closes, fetch_news
+from news_signal.alpaca_data import (fetch_bars, fetch_news,
+                                    fetch_shortability)
 from news_signal.config import (alpaca_keys, load_sector_map, load_settings,
                                 resolve, secret)
 from news_signal.jev import score_articles
@@ -26,11 +27,14 @@ def fetch(settings, sector_of, start):
     news = fetch_news(keys, start, end, data / 'news', tagged)
     symbols = sorted({settings['benchmark'], *settings['sector_etfs'].values(),
                       *sector_of})
-    closes = fetch_closes(keys, symbols, settings['start'], end,
-                          settings['bar_feed'])
-    closes.to_csv(data / 'closes.csv')
-    print(f'{len(news)} articles, {closes.shape} closes cached in {data}')
-    return news, closes
+    bars = fetch_bars(keys, symbols, settings['start'], end,
+                      settings['bar_feed'])
+    bars['close'].to_csv(data / 'closes.csv')
+    bars['volume'].to_csv(data / 'volumes.csv')
+    fetch_shortability(keys, settings['alpaca_paper']).to_csv(
+        data / 'shortability.csv')
+    print(f"{len(news)} articles, {bars['close'].shape} bars cached in {data}")
+    return news, bars['close']
 
 
 def collect(settings, sector_of):
@@ -73,7 +77,7 @@ def score_jev(settings, sector_of):
     key = secret(cfg['api_key_env'], settings['env_files'])
     print(f'{len(news)} articles in the Jev window')
     score_articles(news, key, settings['sector_names'], cfg,
-                   jev_cache(settings))
+                   jev_cache(settings), norm_cfg=settings['normalize'])
 
 
 def backtest(settings, sector_of):

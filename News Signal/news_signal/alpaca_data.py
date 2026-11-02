@@ -51,22 +51,41 @@ def fetch_news(keys, start, end, cache_dir, symbols=None):
     return news.drop_duplicates('id')
 
 
-def fetch_closes(keys, symbols, start, end, feed, chunk=100):
-    # Dividend- and split-adjusted daily closes, one column per symbol
+def fetch_bars(keys, symbols, start, end, feed, fields=('close', 'volume'),
+               chunk=100):
+    # Dividend- and split-adjusted daily bars, one frame per field with one
+    # column per symbol; close x volume approximates dollar volume
     from alpaca.data.enums import Adjustment, DataFeed
     from alpaca.data.historical import StockHistoricalDataClient
     from alpaca.data.requests import StockBarsRequest
     from alpaca.data.timeframe import TimeFrame
 
     client = StockHistoricalDataClient(*keys)
-    frames = []
+    parts = {f: [] for f in fields}
     for i in range(0, len(symbols), chunk):
         bars = client.get_stock_bars(StockBarsRequest(
             symbol_or_symbols=symbols[i:i + chunk], timeframe=TimeFrame.Day,
             start=pd.Timestamp(start), end=window_end(end),
             adjustment=Adjustment.ALL, feed=DataFeed(feed))).df
-        frames.append(bars['close'].unstack(level=0))
-    closes = pd.concat(frames, axis=1)
-    closes.index = pd.DatetimeIndex(closes.index).tz_convert(
-        'America/New_York').normalize().tz_localize(None)
-    return closes.sort_index()
+        for f in fields:
+            parts[f].append(bars[f].unstack(level=0))
+    out = {}
+    for f, frames in parts.items():
+        frame = pd.concat(frames, axis=1)
+        frame.index = pd.DatetimeIndex(frame.index).tz_convert(
+            'America/New_York').normalize().tz_localize(None)
+        out[f] = frame.sort_index()
+    return out
+
+
+def fetch_shortability(keys, paper):
+    # Current snapshot only: Alpaca does not publish borrow history
+    from alpaca.trading.client import TradingClient
+    from alpaca.trading.enums import AssetClass
+    from alpaca.trading.requests import GetAssetsRequest
+
+    # Raw dicts: the SDK's exchange enum rejects newer venues such as TXSE
+    assets = TradingClient(*keys, paper=paper, raw_data=True).get_all_assets(
+        GetAssetsRequest(asset_class=AssetClass.US_EQUITY))
+    return pd.DataFrame(assets)[['symbol', 'shortable', 'easy_to_borrow']
+                                ].set_index('symbol')

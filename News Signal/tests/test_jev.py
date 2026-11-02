@@ -80,3 +80,15 @@ def test_ask_gives_up_after_max_retries(monkeypatch):
                         lambda *a, **k: FakeResponse(529))
     with pytest.raises(RuntimeError):
         jev.ask('key', 'text', {}, CFG)
+
+
+def test_lean_schema_asks_only_configured_questions():
+    lean = {**CFG, 'questions': ['sector', 'tone'],
+            'short_sector_names': True}
+    q = jev.build_questions({'10': 'Energy: oil, gas'}, lean)
+    assert set(q) == {'sector', 'tone'}
+    assert q['sector']['criteria']['10'] == 'Energy'
+    body = {'answers': {'sector': {'probabilities': {'10': 1.0}},
+                        'tone': {'score': 3.0}}}
+    row = jev.parse_answer(body, lean)
+    assert row['novelty'] == 1.0 and row['topic'] == 'other'
