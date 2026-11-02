@@ -85,3 +85,28 @@ def fama_macbeth(events, y, xs, min_obs):
         'coef': coefs.mean(),
         't': coefs.mean() / coefs.std() * np.sqrt(len(coefs)),
         'days': len(coefs)})
+
+
+def strength_horizon_table(events, col, horizons, n_buckets):
+    # Returns in the direction of the news (sign of col) by strength
+    # quantile; positive = drift, negative = reversal. best_horizon is where
+    # the signed CAR peaks, i.e. the hold that would have earned most
+    strength = events[col].abs()
+    events = events.assign(bucket=pd.qcut(strength.rank(method='first'),
+                                          n_buckets, labels=False))
+    sign = np.sign(events[col])
+    rows = {}
+    for bucket, group in events.groupby('bucket'):
+        g_sign = sign.loc[group.index]
+        row = {'n': len(group), f'mean_abs_{col}': group[col].abs().mean()}
+        for h in horizons:
+            signed = (group[f'car_{h}'] * g_sign).rename('s')
+            daily = signed.groupby(group['session']).mean().dropna()
+            row[f'signed_car_{h}'] = signed.mean()
+            row[f't_{h}'] = (daily.mean() / daily.std() * np.sqrt(len(daily))
+                             if len(daily) > 1 else np.nan)
+        cars = {h: row[f'signed_car_{h}'] for h in horizons}
+        row['best_horizon'] = max(cars, key=lambda h: cars[h])
+        row['best_signed_car'] = cars[row['best_horizon']]
+        rows[f'q{bucket + 1}'] = row
+    return pd.DataFrame(rows).T

@@ -85,3 +85,19 @@ def test_run_reversion_produces_stock_and_sector_tables():
     assert 'reaction' in out['stock_vs_sector_regression'].index
     by_tone = out['stock_vs_spy_by_tone']
     assert by_tone['reaction'].iloc[0] < 0 < by_tone['reaction'].iloc[-1]
+
+
+def test_strength_horizon_signs_returns_by_news_direction():
+    from news_signal.event_study import strength_horizon_table
+    days = pd.date_range('2026-01-05', periods=4, freq='B')
+    events = pd.DataFrame({
+        'session': np.repeat(days, 4),
+        'tone': [-0.9, -0.1, 0.1, 0.9] * 4,
+        'car_1': [-0.02, 0.0, 0.0, 0.02] * 4,
+        'car_5': [0.01, 0.0, 0.0, -0.01] * 4})
+    out = strength_horizon_table(events, 'tone', [1, 5], n_buckets=2)
+    strong = out.iloc[-1]
+    assert np.isclose(strong['signed_car_1'], 0.02)
+    assert np.isclose(strong['signed_car_5'], -0.01)
+    assert strong['best_horizon'] == 1
+    assert out['n'].sum() == 16
