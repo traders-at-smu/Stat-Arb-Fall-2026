@@ -1,0 +1,59 @@
+{
+  "data_directory": "data",
+  "report_directory": "reports",
+  "sector_map_path": "../Mean Reversion/data/source/sp500_sector_membership_map.csv",
+  "start": "2023-01-01",
+  "end": null,
+  "bar_feed": "sip",
+  "benchmark": "SPY",
+  "sector_etfs": {
+    "10": "XLE",
+    "15": "XLB",
+    "20": "XLI",
+    "25": "XLY",
+    "30": "XLP",
+    "35": "XLV",
+    "40": "XLF",
+    "45": "XLK",
+    "50": "XLC",
+    "55": "XLU",
+    "60": "XLRE"
+  },
+  "sp500_tagged_only": true,
+  "labels": {
+    "market_close": "16:00",
+    "tone_min_abs_return": 0.005
+  },
+  "classifier": {
+    "vocab_size": 20000,
+    "min_count": 5,
+    "max_df": 0.5,
+    "l2": 0.0001,
+    "max_iter": 300,
+    "burn_in_sessions": 250,
+    "retrain_every_sessions": 21
+  },
+  "signal": {
+    "halflife_sessions": 5,
+    "min_article_weight": 2.0,
+    "purge_sector_mean": true,
+    "demean_across_sectors": true
+  },
+  "hedge_methods": ["none", "rolling_ols", "kalman"],
+  "kalman": {
+    "delta": 0.0001,
+    "obs_var": 0.00001,
+    "init_beta": 1.0,
+    "init_var": 1.0
+  },
+  "rolling_ols_window": 60,
+  "cost_bps": 2.0,
+  "live_lookback_days": 30,
+  "rss_feeds": {
+    "ft_myft": "https://www.ft.com/myft/following/f846d44b-661f-438e-afe0-91f47de4fa2a.rss",
+    "wsj_us_business": "https://feeds.content.dowjones.io/public/rss/WSJcomUSBusiness",
+    "wsj_markets": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+    "wsj_world": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
+    "wsj_technology": "https://feeds.content.dowjones.io/public/rss/RSSWSJD"
+  }
+}

@@ -1,0 +1,23 @@
+[project]
+name = "smu-news-signal"
+version = "0.1.0"
+description = "News-classified sector signals hedged to SPY with a Kalman beta"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "numpy>=2.0",
+  "pandas>=2.2",
+  "scipy>=1.13",
+  "alpaca-py>=0.43",
+  "python-dotenv>=1.0",
+  "feedparser>=6.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,83 @@
+# News Signal
+
+Sector news signals with the S&P 500 hedged out by a Kalman-filter beta.
+Motivated by Didisheim, Kelly, Pourmohammadi & Tian, *The Inefficient Pricing
+of News* (SSRN 6540399, 2026). The paper finds that investors underreact to news
+text, and most of all to the part of it that stock characteristics can't predict.
+This project tests a deliberately simple, tradable version of that idea at the
+industry level with the eleven Select Sector SPDRs.
+
+## Pipeline
+
+1. **News**: Alpaca's historical news API (Benzinga, ticker-tagged) for the
+   backtest. The FT and WSJ RSS feeds carry only recent items (FT returns about 20),
+   so `live` appends every pull to `data/rss_archive.csv` to build forward history.
+2. **Session timing**: an article counts toward the first session whose 16:00 ET
+   close is at or after it was published, so after-close news rolls forward.
+3. **Classifier** (`news_model.py`): log bag-of-words features on headline plus
+   summary, two L2 logistic regressions written in numpy/scipy:
+   - *sector router*: 11 GICS sectors, labelled from the article's tagged S&P 500
+     tickers (articles that tag more than one sector are left out of training). It
+     returns probabilities, so an untagged RSS headline still routes to sectors.
+   - *tone*: up/down, labelled by the tagged stocks' SPY-adjusted return in the
+     article's session, with a configurable dead zone.
+
+   Both are refit walk-forward, so an article is only scored by a model trained
+   on earlier sessions.
+4. **Signal** (`signal.py`): an exponentially weighted, probability-weighted
+   average tone per sector. Sectors with too little recent news sit out.
+   Optionally each sector's own historical average tone is subtracted (a crude
+   analog of the paper's "pure news"), then the scores are demeaned across sectors
+   and scaled to gross 1.
+5. **Hedge** (`kalman.py`): each ETF's beta to SPY follows a random walk
+   ([alpha, beta] state). The hedge for session t uses only the filter estimate
+   from before t. Static rolling-OLS and no-hedge baselines run alongside.
+6. **Backtest** (`backtest.py`): weights formed at session d's close earn session
+   d+1's return. SPY hedge = -sum(weight x beta). Costs are charged in bps on
+   turnover in both legs.
+
+The backtest summary compares hedge methods. `beta_to_spy` and
+`diagnostics.csv` (residual correlation to SPY) show whether the Kalman hedge
+removes market risk better than the baselines. Sharpe shows whether the news
+signal survives once market risk is taken out.
+
+## Setup
+
+```sh
+uv sync --extra test
+uv run --no-sync python -m pytest -q
+cp example.env .env   # fill in ALPACA_API_KEY / ALPACA_SECRET_KEY
+```
+
+## Commands
+
+```sh
+uv run --no-sync python main.py fetch      # cache news (monthly CSVs) and closes
+uv run --no-sync python main.py backtest   # walk-forward backtest -> reports/
+uv run --no-sync python main.py live       # refresh, pull RSS, print targets
+```
+
+The first `fetch` downloads every Alpaca news article since `start`. That is
+hundreds of thousands of articles at 50 per request, so expect it to take a
+while. Months are cached and the download resumes where it stopped. `live` is
+meant to be run after the close, and it only prints targets: there is no order
+code.
+
+## Configuration
+
+Everything is in `config.json`: dates, sector-to-ETF map, classifier size and
+retrain cadence, signal half-life, Kalman `delta` / `obs_var`, the rolling-OLS
+window, costs and RSS feeds. Point `NEWS_SIGNAL_CONFIG` at a `config.local.json`
+for private variations.
+
+## Known limitations
+
+- The sector map is the current-membership Compustat map in `Mean Reversion/`,
+  so labels have survivorship bias in early years.
+- The tone label uses the same-session return, so it partly captures moves that
+  happened before the article.
+- Benzinga and FT/WSJ differ in style. The live classifier is trained on Benzinga
+  and only applied to RSS, so expect some loss of accuracy on RSS.
+- Bag-of-words is far weaker than the paper's E5-Mistral embeddings, and the
+  "pure news" purge here only removes a sector's average tone, not the
+  characteristic-predictable component.
