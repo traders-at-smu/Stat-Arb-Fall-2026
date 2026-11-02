@@ -11,6 +11,7 @@ from news_signal.config import (alpaca_keys, load_sector_map, load_settings,
                                 resolve, secret)
 from news_signal.jev import score_articles
 from news_signal.labels import split_symbols
+from news_signal.laya_model import load_agent, score_articles_local
 from news_signal.live import live_targets
 from news_signal.research import run_research
 from news_signal.reversion import build_panels, run_reversion
@@ -69,13 +70,29 @@ def jev_cache(settings):
     return resolve(settings['data_directory']) / 'jev_scores.csv'
 
 
-def score_jev(settings, sector_of):
-    cfg = settings['jev']
+def model_window(settings, sector_of, start):
+    # Articles a model should score: from its start date, index-tagged only
     news, _ = load_cache(settings)
-    news = news[news['created_at'] >= pd.Timestamp(cfg['start'], tz='UTC')]
+    news = news[news['created_at'] >= pd.Timestamp(start, tz='UTC')]
     if settings['sp500_tagged_only']:
         news = news[news['symbols'].map(
             lambda s: any(t in sector_of for t in split_symbols(s)))]
+    return news
+
+
+def score_laya(settings, sector_of):
+    # Same questions as Jev (shared question settings), run locally
+    cfg = {**settings['jev'], **settings['laya']}
+    news = model_window(settings, sector_of, cfg['start'])
+    print(f'{len(news)} articles in the Laya window')
+    score_articles_local(news, load_agent(cfg), settings['sector_names'],
+                         cfg, resolve(settings['data_directory'])
+                         / 'laya_scores.csv', settings['normalize'])
+
+
+def score_jev(settings, sector_of):
+    cfg = settings['jev']
+    news = model_window(settings, sector_of, cfg['start'])
     key = secret(cfg['api_key_env'], settings['env_files'])
     print(f'{len(news)} articles in the Jev window')
     score_articles(news, key, settings['sector_names'], cfg,
@@ -161,7 +178,7 @@ def live(settings, sector_of):
 
 
 COMMANDS = {'fetch': lambda s, m: fetch(s, m, s['start']),
-            'collect': collect, 'jev': score_jev, 'bow': score_bow, 'backtest': backtest,
+            'collect': collect, 'jev': score_jev, 'laya': score_laya, 'bow': score_bow, 'backtest': backtest,
             'events': events, 'full': full, 'live': live}
 
 if __name__ == '__main__':

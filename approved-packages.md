@@ -21,3 +21,6 @@
     - feedparser
     - pytest
     - yfinance
+    - laya
+    - torch
+    - transformers

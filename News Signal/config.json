@@ -519,5 +519,11 @@
     "adv_window": 20,
     "vol_window": 21,
     "cost_bps": 5.0
+  },
+  "laya": {
+    "start": "2024-01-01",
+    "model": "convaiinnovations/laya",
+    "device": "cuda",
+    "batch_size": 64
   }
 }
