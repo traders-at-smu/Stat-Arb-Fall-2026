@@ -101,3 +101,15 @@ def test_run_full_sample_selects_in_sample_and_sizes_capacity():
                                                        'max_participation']
     assert 'hedge_max_trade_participation' in cap.columns
     assert out['short_availability'].iloc[0, 0] == 0.0
+
+
+def test_grid_robustness_summarizes_top_candidates_out_of_sample():
+    from news_signal.oos import grid_robustness
+    cols = pd.MultiIndex.from_tuples([('in_sample', 'sharpe'),
+                                      ('out_of_sample', 'sharpe')])
+    table = pd.DataFrame([[2.0, 1.0], [1.0, -1.0], [0.5, 0.5]],
+                         index=['a', 'b', 'c'], columns=cols)
+    out = grid_robustness(table, 'in_sample', top_k=2)
+    assert out.loc['out_of_sample', 'share_positive'] == 2 / 3
+    assert out.loc['out_of_sample', 'top_k_mean'] == 0.0
+    assert out.loc['in_sample', 'candidates'] == 3

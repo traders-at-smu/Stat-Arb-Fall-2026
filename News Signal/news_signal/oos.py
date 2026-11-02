@@ -22,3 +22,20 @@ def select_and_test(daily, spy, periods, select_on, metric='sharpe'):
     out['selected'] = out[(select_on, metric)] == out[(select_on,
                                                        metric)].max()
     return out
+
+
+def grid_robustness(table, select_on, top_k, metric='sharpe'):
+    # How the whole grid, and its in-sample top k, fare in every period;
+    # a real effect should survive outside the period it was picked on
+    top = table[(select_on, metric)].nlargest(top_k).index
+    periods = table.columns.get_level_values(0).unique()
+    rows = {}
+    for period in periods:
+        if (period, metric) not in table:
+            continue
+        col = table[(period, metric)]
+        rows[period] = {'candidates': len(col),
+                        'share_positive': (col > 0).mean(),
+                        'median': col.median(),
+                        'top_k_mean': col[top].mean()}
+    return pd.DataFrame(rows).T

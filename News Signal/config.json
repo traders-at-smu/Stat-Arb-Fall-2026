@@ -525,5 +525,33 @@
     "model": "convaiinnovations/laya",
     "device": "cuda",
     "batch_size": 64
+  },
+  "signed_strategy": {
+    "benchmarks": [
+      "sector",
+      "spy"
+    ],
+    "holds": [
+      21,
+      42,
+      63,
+      126
+    ],
+    "centers": [
+      "none",
+      "trailing"
+    ],
+    "powers": [
+      0,
+      1
+    ],
+    "regime_windows": [
+      0,
+      126
+    ],
+    "center_window": 252,
+    "min_names": 20,
+    "cost_bps": 5.0,
+    "top_k": 5
   }
 }

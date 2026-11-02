@@ -16,6 +16,8 @@ from news_signal.live import live_targets
 from news_signal.research import run_research
 from news_signal.reversion import build_panels, run_reversion
 from news_signal.full_sample import run_full_sample
+from news_signal.oos import grid_robustness, select_and_test
+from news_signal.signed_strategy import signed_grid
 from news_signal.strategies import run_equities, run_options
 from news_signal.rss import update_archive
 from news_signal.sources import bow_scores
@@ -163,6 +165,32 @@ def full(settings, sector_of):
     print(f"Names held per day: median {out['gross_names'].median():.0f}")
 
 
+def signed(settings, sector_of, source):
+    # Directional news book over the full sample for one tone source:
+    # whole grid, in-sample pick, out-of-sample report and robustness
+    cfg = settings['signed_strategy']
+    data = resolve(settings['data_directory'])
+    news, closes = load_cache(settings)
+    scores = pd.read_csv(data / f'{source}_scores.csv', dtype={'id': str})
+    panels = build_panels(news, closes, sector_of, settings, scores)
+    benches = cfg['benchmarks']
+    daily = signed_grid({b: panels['events'][b] for b in benches},
+                        {b: panels['abnormal'][b] for b in benches}, cfg)
+    spy = panels['returns'][settings['benchmark']]
+    periods = {k: tuple(v) for k, v in settings['oos']['periods'].items()}
+    table = select_and_test(daily, spy, periods, settings['oos']['select_on'])
+    robust = grid_robustness(table, settings['oos']['select_on'],
+                             cfg['top_k'])
+    reports = resolve(settings['report_directory']) / f'signed_{source}'
+    daily.to_csv(reports.parent / f'signed_{source}_daily.csv')
+    sharpe = table.xs('sharpe', axis=1, level=1)
+    best = sharpe.sort_values(settings['oos']['select_on'],
+                              ascending=False).head(10)
+    write_tables({'grid': table, 'robustness': robust,
+                  'top10_by_in_sample_sharpe': best}, reports)
+    print(f"Selected on in-sample: {table.index[table['selected']][0]}")
+
+
 def live(settings, sector_of):
     start = (pd.Timestamp.now() - pd.DateOffset(months=1)).strftime('%Y-%m')
     fetch(settings, sector_of, start + '-01')
@@ -183,8 +211,14 @@ COMMANDS = {'fetch': lambda s, m: fetch(s, m, s['start']),
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='News sector signal')
-    parser.add_argument('command', choices=list(COMMANDS))
+    parser.add_argument('command', choices=[*COMMANDS, 'signed'])
+    parser.add_argument('--source', default='bow',
+                        choices=['bow', 'laya', 'jev'],
+                        help='article scores used by the signed command')
     args = parser.parse_args()
     settings = load_settings()
-    COMMANDS[args.command](settings,
-                           load_sector_map(resolve(settings['sector_map_path'])))
+    sector_of = load_sector_map(resolve(settings['sector_map_path']))
+    if args.command == 'signed':
+        signed(settings, sector_of, args.source)
+    else:
+        COMMANDS[args.command](settings, sector_of)

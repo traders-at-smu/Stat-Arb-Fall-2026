@@ -5,15 +5,17 @@ import numpy as np
 import pandas as pd
 
 
-def cohort_weights(events, sessions, names, hold, min_names):
-    # events need session, entity, score; days with too few names sit out
+def cohort_weights(events, sessions, names, hold, min_names, demean=True):
+    # events need session, entity, score; days with too few names sit out.
+    # demean=False keeps each cohort's net tilt (hedged name by name)
     new = pd.DataFrame(0.0, index=sessions, columns=names)
     for session, day in events.groupby('session'):
         day = day[day['entity'].isin(names)]
         if len(day) < min_names or session not in new.index:
             continue
         score = day.groupby('entity')['score'].mean()
-        score = score - score.mean()
+        if demean:
+            score = score - score.mean()
         gross = score.abs().sum()
         if gross > 0:
             new.loc[session, score.index] = score / gross
@@ -38,12 +40,16 @@ def equity_weights(events, abnormal, cfg):
 
 
 def run_equity_strategy(events, abnormal, cfg):
-    # Weights formed at a close earn the next session
-    weights = equity_weights(events, abnormal, cfg)
+    return book_pnl(equity_weights(events, abnormal, cfg), abnormal,
+                    cfg['cost_bps'])
+
+
+def book_pnl(weights, abnormal, cost_bps):
+    # Weights formed at a close earn the next session's hedged return
     held = weights.shift(1).fillna(0.0)
     gross = (held * abnormal.fillna(0.0)).sum(axis=1)
     turnover = held.diff().fillna(held).abs().sum(axis=1)
-    cost = turnover * cfg['cost_bps'] / 1e4
+    cost = turnover * cost_bps / 1e4
     return pd.DataFrame({'gross': gross, 'cost': cost, 'net': gross - cost,
                          'turnover': turnover,
                          'gross_exposure': held.abs().sum(axis=1)})
