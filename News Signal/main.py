@@ -14,8 +14,10 @@ from news_signal.labels import split_symbols
 from news_signal.live import live_targets
 from news_signal.research import run_research
 from news_signal.reversion import build_panels, run_reversion
+from news_signal.full_sample import run_full_sample
 from news_signal.strategies import run_equities, run_options
 from news_signal.rss import update_archive
+from news_signal.sources import bow_scores
 from news_signal.yahoo import update_yahoo_archive
 
 
@@ -80,6 +82,15 @@ def score_jev(settings, sector_of):
                    jev_cache(settings), norm_cfg=settings['normalize'])
 
 
+def score_bow(settings, sector_of):
+    # Free walk-forward scores in the shared schema, cached for reuse
+    news, closes = load_cache(settings)
+    out = bow_scores(news, closes, sector_of, settings)
+    out.to_csv(resolve(settings['data_directory']) / 'bow_scores.csv',
+               index=False)
+    print(f'{len(out)} articles scored walk-forward')
+
+
 def backtest(settings, sector_of):
     news, closes = load_cache(settings)
     path = jev_cache(settings)
@@ -115,6 +126,26 @@ def events(settings, sector_of):
                  reports)
 
 
+def full(settings, sector_of):
+    # Full-sample stock strategy on free bow scores: grid, in-sample pick,
+    # out-of-sample report, capacity and borrow for the pick
+    data = resolve(settings['data_directory'])
+    news, closes = load_cache(settings)
+    scores = pd.read_csv(data / 'bow_scores.csv', dtype={'id': str})
+    volumes = pd.read_csv(data / 'volumes.csv', index_col=0,
+                          parse_dates=True)
+    flags = pd.read_csv(data / 'shortability.csv', index_col=0)
+    flags = flags[~flags.index.duplicated()]
+    panels = build_panels(news, closes, sector_of, settings, scores)
+    out = run_full_sample(panels, closes, volumes, flags, sector_of,
+                          settings)
+    reports = resolve(settings['report_directory']) / 'full_sample'
+    print(f"Selected on in-sample: {out['selected']}")
+    write_tables({k: v for k, v in out.items()
+                  if k not in ('selected', 'gross_names')}, reports)
+    print(f"Names held per day: median {out['gross_names'].median():.0f}")
+
+
 def live(settings, sector_of):
     start = (pd.Timestamp.now() - pd.DateOffset(months=1)).strftime('%Y-%m')
     fetch(settings, sector_of, start + '-01')
@@ -130,8 +161,8 @@ def live(settings, sector_of):
 
 
 COMMANDS = {'fetch': lambda s, m: fetch(s, m, s['start']),
-            'collect': collect, 'jev': score_jev, 'backtest': backtest,
-            'events': events, 'live': live}
+            'collect': collect, 'jev': score_jev, 'bow': score_bow, 'backtest': backtest,
+            'events': events, 'full': full, 'live': live}
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='News sector signal')

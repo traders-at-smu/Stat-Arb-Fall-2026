@@ -346,7 +346,18 @@
       "again",
       "only",
       "very",
-      "than"
+      "than",
+      "may",
+      "might",
+      "could",
+      "would",
+      "should",
+      "will",
+      "if",
+      "reportedly",
+      "according",
+      "until",
+      "because"
     ],
     "stopwords": [
       "a",
@@ -399,14 +410,8 @@
       "does",
       "did",
       "doing",
-      "will",
-      "would",
       "shall",
-      "should",
       "can",
-      "could",
-      "may",
-      "might",
       "must",
       "i",
       "me",
@@ -448,15 +453,10 @@
       "other",
       "own",
       "same",
-      "if",
-      "because",
-      "until",
       "per",
       "via",
       "said",
       "says",
-      "according",
-      "reportedly",
       "announced",
       "today",
       "inc",
@@ -485,5 +485,39 @@
       "sponsored",
       "continue reading"
     ]
+  },
+  "oos": {
+    "select_on": "in_sample",
+    "periods": {
+      "in_sample": [
+        "2024-01-01",
+        "2025-06-30"
+      ],
+      "out_of_sample": [
+        "2025-07-01",
+        "2026-04-30"
+      ],
+      "seen_in_jev_study": [
+        "2026-05-01",
+        "2026-11-02"
+      ]
+    }
+  },
+  "capacity": {
+    "aums": [
+      1000000.0,
+      5000000.0,
+      10000000.0,
+      25000000.0,
+      50000000.0,
+      100000000.0,
+      250000000.0,
+      500000000.0
+    ],
+    "impact_coef": 1.0,
+    "participation_limit": 0.05,
+    "adv_window": 20,
+    "vol_window": 21,
+    "cost_bps": 5.0
   }
 }

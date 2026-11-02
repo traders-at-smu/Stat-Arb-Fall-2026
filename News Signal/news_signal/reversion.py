@@ -13,15 +13,21 @@ REGRESSORS = ['reaction', 'tone', 'reaction_x_severity',
               'reaction_x_novelty', 'reaction_x_momentum']
 
 
-def abnormal_returns(returns, bench, method, settings):
+def hedge_betas(returns, bench, method, settings):
     # bench is one Series for every column (SPY) or a frame matched by
     # column (each stock's own sector ETF); betas use only past data
-    out = {}
-    for col in returns:
-        x = bench[col] if isinstance(bench, pd.DataFrame) else bench
-        beta = beta_path(returns[col], x, method, settings)[:-1]
-        out[col] = returns[col] - np.nan_to_num(beta) * x
-    return pd.DataFrame(out, index=returns.index)
+    return pd.DataFrame({
+        col: np.nan_to_num(beta_path(
+            returns[col], bench[col] if isinstance(bench, pd.DataFrame)
+            else bench, method, settings)[:-1])
+        for col in returns}, index=returns.index)
+
+
+def abnormal_returns(returns, bench, method, settings, betas=None):
+    betas = hedge_betas(returns, bench, method, settings) if betas is None         else betas
+    x = bench if isinstance(bench, pd.DataFrame) else pd.DataFrame(
+        {c: bench for c in returns}, index=returns.index)
+    return returns - betas * x[returns.columns]
 
 
 def sector_benchmark(returns, sector_of, etfs):
@@ -64,17 +70,18 @@ def build_panels(news, closes, sector_of, settings, jev_scores):
     jev = jev_by_article(articles, jev_scores)
     articles = articles.loc[jev.index].join(jev)
     stocks = returns.drop(columns=settings['benchmark'])
-    abnormal = {
-        'spy': abnormal_returns(stocks, spy, cfg['hedge'], settings),
-        'sector': abnormal_returns(
-            *_paired(stocks, sector_of, settings['sector_etfs']),
-            cfg['hedge'], settings),
-    }
+    benches = {'spy': (stocks, spy),
+               'sector': _paired(stocks, sector_of, settings['sector_etfs'])}
+    betas = {name: hedge_betas(*pair, cfg['hedge'], settings)
+             for name, pair in benches.items()}
+    abnormal = {name: abnormal_returns(*pair, cfg['hedge'], settings,
+                                       betas[name])
+                for name, pair in benches.items()}
     events = {name: add_returns(stock_events(articles, set(ab.columns)),
                                 ab, cfg['horizons'])
               for name, ab in abnormal.items()}
     return {'articles': articles, 'returns': returns, 'abnormal': abnormal,
-            'events': events}
+            'betas': betas, 'events': events}
 
 
 def _paired(stocks, sector_of, etfs):

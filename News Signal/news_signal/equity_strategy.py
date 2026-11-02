@@ -26,15 +26,20 @@ def zscore_by_day(events, col):
             / grouped.transform('std').replace(0, np.nan)).fillna(0.0)
 
 
-def run_equity_strategy(events, abnormal, cfg):
+def equity_weights(events, abnormal, cfg):
     # Score = direction x (weighted z of tone and reaction); direction -1
-    # bets on reversal. Weights formed at a close earn the next session.
+    # bets on reversal
     events = events.dropna(subset=['tone', 'reaction']).copy()
     events['score'] = cfg['direction'] * (
         cfg['tone_weight'] * zscore_by_day(events, 'tone')
         + cfg['reaction_weight'] * zscore_by_day(events, 'reaction'))
-    weights = cohort_weights(events, abnormal.index, list(abnormal.columns),
-                             cfg['hold_sessions'], cfg['min_names'])
+    return cohort_weights(events, abnormal.index, list(abnormal.columns),
+                          cfg['hold_sessions'], cfg['min_names'])
+
+
+def run_equity_strategy(events, abnormal, cfg):
+    # Weights formed at a close earn the next session
+    weights = equity_weights(events, abnormal, cfg)
     held = weights.shift(1).fillna(0.0)
     gross = (held * abnormal.fillna(0.0)).sum(axis=1)
     turnover = held.diff().fillna(held).abs().sum(axis=1)
