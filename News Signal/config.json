@@ -1,4 +1,5 @@
 {
+  "env_files": [".env", "../.env"],
   "data_directory": "data",
   "report_directory": "reports",
   "sector_map_path": "../Mean Reversion/data/source/sp500_sector_membership_map.csv",

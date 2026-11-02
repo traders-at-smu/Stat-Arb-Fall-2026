@@ -25,10 +25,12 @@ def load_sector_map(path):
     return dict(zip(df['tic'], df['gsector']))
 
 
-def alpaca_keys():
+def alpaca_keys(env_files=('.env',)):
     from dotenv import load_dotenv
 
-    load_dotenv(ROOT / '.env')
+    # Earlier files win; load_dotenv never overrides a value already set
+    for name in env_files:
+        load_dotenv(resolve(name))
     key = os.environ.get('ALPACA_API_KEY')
     secret = os.environ.get('ALPACA_SECRET_KEY')
     if not key or not secret:

@@ -1,5 +1,5 @@
 import pandas as pd
-from news_signal.alpaca_data import news_to_frame
+from news_signal.alpaca_data import news_to_frame, window_end
 from news_signal.rss import parse_feed
 
 RSS = """<?xml version="1.0"?>
@@ -32,3 +32,9 @@ def test_news_to_frame_flattens_raw_alpaca_items():
                                                     tz='UTC')
     assert list(out.columns) == ['id', 'created_at', 'headline', 'summary',
                                  'symbols', 'source']
+
+
+def test_window_end_is_inclusive_but_lags_now():
+    now = pd.Timestamp('2026-11-02 18:00')
+    assert window_end('2026-10-23', now) == pd.Timestamp('2026-10-24')
+    assert window_end('2026-11-02', now) == pd.Timestamp('2026-11-02 17:44')

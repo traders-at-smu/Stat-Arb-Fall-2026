@@ -15,8 +15,9 @@ from news_signal.rss import update_archive
 def fetch(settings, sector_of, start):
     data = resolve(settings['data_directory'])
     end = settings['end'] or pd.Timestamp.now().strftime('%Y-%m-%d')
-    keys = alpaca_keys()
-    news = fetch_news(keys, start, end, data / 'news')
+    keys = alpaca_keys(settings['env_files'])
+    tagged = sorted(sector_of) if settings['sp500_tagged_only'] else None
+    news = fetch_news(keys, start, end, data / 'news', tagged)
     symbols = sorted({settings['benchmark'], *settings['sector_etfs'].values(),
                       *sector_of})
     closes = fetch_closes(keys, symbols, settings['start'], end,
