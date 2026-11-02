@@ -9,9 +9,12 @@ industry level with the eleven Select Sector SPDRs.
 
 ## Pipeline
 
-1. **News**: Alpaca's historical news API (Benzinga, ticker-tagged) for the
-   backtest. The FT and WSJ RSS feeds carry only recent items (FT returns about 20),
-   so `live` appends every pull to `data/rss_archive.csv` to build forward history.
+1. **News**: Alpaca's historical news API (Benzinga and fiscal.ai,
+   ticker-tagged) is the only source with history, so it drives the backtest.
+   FT/WSJ RSS and Yahoo Finance (`yf.Search`; per-ticker `get_news` returns
+   nothing in yfinance 1.7) carry only recent items. `collect` appends each pull
+   to `data/rss_archive.csv` and `data/yahoo_archive.csv`. Run it daily so those
+   archives grow into a forward test.
 2. **Session timing**: an article counts toward the first session whose 16:00 ET
    close is at or after it was published, so after-close news rolls forward.
 3. **Classifier** (`news_model.py`): log bag-of-words features on headline plus
@@ -24,6 +27,19 @@ industry level with the eleven Select Sector SPDRs.
 
    Both are refit walk-forward, so an article is only scored by a model trained
    on earlier sessions.
+
+   **Jev** (`jev.py`): TypeSafe's Jev model scores each article zero-shot. One
+   request asks four questions: sector (11 plus "macro"), tone (5 levels), novelty
+   (new information or a recap) and topic (the paper's 12 themes). Answers are
+   cached in `data/jev_scores.csv`. Jev 1.14 was released 2026-10-14 and its
+   training cutoff isn't published, so any backtest window before release may
+   include look-ahead. Only the forward test is clean.
+3b. **Signal variants** (`variants.py`), each backtested under every hedge:
+   `bow` (bag-of-words); `jev` (Jev sector and tone); `jev_novelty` (tone x
+   novelty, closer to the paper's "pure news"); `jev_topic` (tone signed by topic,
+   with topics the paper finds overreact to, such as price-move stories, traded
+   against); `bow_jev_window` (bow restricted to the Jev window, for a fair
+   comparison).
 4. **Signal** (`signal.py`): an exponentially weighted, probability-weighted
    average tone per sector. Sectors with too little recent news sit out.
    Optionally each sector's own historical average tone is subtracted (a crude
@@ -46,15 +62,20 @@ signal survives once market risk is taken out.
 ```sh
 uv sync --extra test
 uv run --no-sync python -m pytest -q
-cp example.env .env   # fill in ALPACA_API_KEY / ALPACA_SECRET_KEY
+cp example.env .env   # ALPACA_API_KEY, ALPACA_SECRET_KEY, JEV_API_KEY
 ```
+
+Keys are read from `News Signal/.env`, then from the repo-root `.env`
+(`env_files` in `config.json`).
 
 ## Commands
 
 ```sh
-uv run --no-sync python main.py fetch      # cache news (monthly CSVs) and closes
-uv run --no-sync python main.py backtest   # walk-forward backtest -> reports/
-uv run --no-sync python main.py live       # refresh, pull RSS, print targets
+uv run --no-sync python main.py fetch      # cache Alpaca news (monthly) + closes
+uv run --no-sync python main.py collect    # append RSS + Yahoo to archives
+uv run --no-sync python main.py jev        # Jev-score articles since jev.start
+uv run --no-sync python main.py backtest   # all variants x hedges -> reports/
+uv run --no-sync python main.py live       # refresh, collect, print targets
 ```
 
 The first `fetch` downloads every Alpaca news article since `start`. That is

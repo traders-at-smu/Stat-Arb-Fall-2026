@@ -1,9 +1,12 @@
 {
-  "env_files": [".env", "../.env"],
+  "env_files": [
+    ".env",
+    "../.env"
+  ],
   "data_directory": "data",
   "report_directory": "reports",
   "sector_map_path": "../Mean Reversion/data/source/sp500_sector_membership_map.csv",
-  "start": "2026-05-01",
+  "start": "2023-01-01",
   "end": null,
   "bar_feed": "sip",
   "benchmark": "SPY",
@@ -31,8 +34,8 @@
     "max_df": 0.5,
     "l2": 0.0001,
     "max_iter": 300,
-    "burn_in_sessions": 63,
-    "retrain_every_sessions": 10
+    "burn_in_sessions": 250,
+    "retrain_every_sessions": 21
   },
   "signal": {
     "halflife_sessions": 5,
@@ -40,10 +43,14 @@
     "purge_sector_mean": true,
     "demean_across_sectors": true
   },
-  "hedge_methods": ["none", "rolling_ols", "kalman"],
+  "hedge_methods": [
+    "none",
+    "rolling_ols",
+    "kalman"
+  ],
   "kalman": {
     "delta": 0.0001,
-    "obs_var": 0.00001,
+    "obs_var": 1e-05,
     "init_beta": 1.0,
     "init_var": 1.0
   },
@@ -56,5 +63,69 @@
     "wsj_markets": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
     "wsj_world": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
     "wsj_technology": "https://feeds.content.dowjones.io/public/rss/RSSWSJD"
+  },
+  "jev": {
+    "start": "2026-05-01",
+    "api_key_env": "JEV_API_KEY",
+    "model": "jev-1.14.0",
+    "url": "https://api.typesafe.ai/v1/systemone",
+    "workers": 16,
+    "max_retries": 6,
+    "backoff_seconds": 1.0,
+    "tone_levels": [
+      "Very negative",
+      "Negative",
+      "Neutral",
+      "Positive",
+      "Very positive"
+    ],
+    "topics": {
+      "earnings": "Earnings and financial results",
+      "guidance": "Corporate guidance and outlook",
+      "analyst": "Analyst ratings, price targets and sentiment",
+      "distress": "Distress, bankruptcy, delisting or credit trouble",
+      "momentum": "Stock price moves, trading activity and unusual volume",
+      "corporate_action": "Mergers, buybacks, spin-offs and restructuring",
+      "leadership": "Executives, board and governance",
+      "growth": "Growth and demand trends",
+      "healthcare": "Biotech, pharma, trials and approvals",
+      "regulatory": "Regulatory and legal actions",
+      "sector_signal": "Industry or sector-wide developments",
+      "product": "Product launches and operations",
+      "other": "Anything else"
+    },
+    "topic_weights": {
+      "earnings": 1.0,
+      "guidance": 1.0,
+      "analyst": 1.0,
+      "distress": 1.0,
+      "momentum": -1.0,
+      "corporate_action": 1.0,
+      "leadership": 1.0,
+      "growth": 1.0,
+      "healthcare": 1.0,
+      "regulatory": 1.0,
+      "sector_signal": 1.0,
+      "product": 1.0,
+      "other": 1.0
+    }
+  },
+  "yahoo": {
+    "news_count": 20,
+    "pause_seconds": 0.25,
+    "tickers": "sector_map"
+  },
+  "sector_names": {
+    "10": "Energy: oil, gas, coal, energy equipment",
+    "15": "Materials: chemicals, metals, mining, packaging",
+    "20": "Industrials: aerospace, defense, machinery, transport",
+    "25": "Consumer discretionary: retail, autos, hotels, leisure",
+    "30": "Consumer staples: food, beverages, household products",
+    "35": "Health care: pharma, biotech, devices, insurers",
+    "40": "Financials: banks, insurance, asset managers, payments",
+    "45": "Information technology: software, semiconductors, hardware",
+    "50": "Communication services: media, telecom, internet platforms",
+    "55": "Utilities: electric, gas and water utilities",
+    "60": "Real estate: REITs and property"
   }
 }

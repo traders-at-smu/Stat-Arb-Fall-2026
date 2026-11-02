@@ -47,13 +47,35 @@ def synthetic_market(n=160, seed=4):
 def test_run_research_produces_reports_for_each_hedge():
     news, closes = synthetic_market()
     out = run_research(news, closes, SECTOR_OF, small_settings())
-    assert list(out['summary'].index) == ['none', 'rolling_ols', 'kalman']
-    assert out['classifier']['sector_accuracy'] > 0.95
-    assert out['classifier']['tone_accuracy'] > 0.95
-    kalman = out['summary'].loc['kalman', 'beta_to_spy']
-    none = out['summary'].loc['none', 'beta_to_spy']
+    assert list(out['summary'].index) == [
+        ('bow', 'none'), ('bow', 'rolling_ols'), ('bow', 'kalman')]
+    assert out['classifier'].loc['bow', 'sector_accuracy'] > 0.95
+    assert out['classifier'].loc['bow', 'tone_accuracy'] > 0.95
+    kalman = out['summary'].loc[('bow', 'kalman'), 'beta_to_spy']
+    none = out['summary'].loc[('bow', 'none'), 'beta_to_spy']
     assert abs(kalman) < abs(none) or abs(kalman) < 0.1
-    np.testing.assert_allclose(out['weights'].abs().sum(axis=1), 1)
+    np.testing.assert_allclose(out['weights']['bow'].abs().sum(axis=1), 1)
+
+
+def test_run_research_backtests_jev_variants_on_shared_window():
+    news, closes = synthetic_market()
+    late = news[news['created_at'] >= news['created_at'].quantile(0.6)]
+    up = late['headline'].str.contains('surges')
+    jev = pd.DataFrame({
+        'id': late['id'],
+        'jev_10': late['symbols'].isin(['XOM', 'CVX']).astype(float),
+        'jev_40': late['symbols'].isin(['JPM', 'BAC']).astype(float),
+        'jev_macro': 0.0, 'jev_tone': np.where(up, 0.8, -0.8),
+        'novelty': 0.5, 'topic': 'earnings'})
+    out = run_research(news, closes, SECTOR_OF, small_settings(), jev)
+    names = out['summary'].index.get_level_values(0).unique()
+    assert set(names) == {'bow', 'jev', 'jev_novelty', 'jev_topic',
+                          'bow_jev_window'}
+    summary = out['summary']
+    jev_start = summary.loc[('jev', 'kalman'), 'start']
+    assert jev_start == summary.loc[('bow_jev_window', 'kalman'), 'start']
+    assert out['classifier'].loc['jev', 'sector_accuracy'] == 1.0
+    assert out['classifier'].loc['jev', 'tone_accuracy'] > 0.95
 
 
 def test_run_research_handles_duplicate_row_labels():
@@ -62,7 +84,7 @@ def test_run_research_handles_duplicate_row_labels():
     stacked = pd.concat([news.iloc[:half].reset_index(drop=True),
                          news.iloc[half:].reset_index(drop=True)])
     out = run_research(stacked, closes, SECTOR_OF, small_settings())
-    assert out['classifier']['sector_accuracy'] > 0.95
+    assert out['classifier'].loc['bow', 'sector_accuracy'] > 0.95
 
 
 def test_live_targets_hedge_with_latest_kalman_beta():

@@ -29,14 +29,7 @@ def parse_feed(url_or_text, name):
 
 
 def update_archive(feeds, path):
-    # Feeds only carry recent items, so each pull is appended to a local
-    # archive that grows into history for forward testing
-    frames = [parse_feed(url, name) for name, url in feeds.items()]
-    if path.exists():
-        frames.append(pd.read_csv(path, parse_dates=['created_at']))
-    archive = pd.concat(frames, ignore_index=True)
-    archive['created_at'] = pd.to_datetime(archive['created_at'], utc=True)
-    archive = archive.drop_duplicates('id').sort_values('created_at')
-    path.parent.mkdir(parents=True, exist_ok=True)
-    archive.to_csv(path, index=False)
-    return archive
+    from news_signal.archive import append_archive
+
+    return append_archive(
+        [parse_feed(url, name) for name, url in feeds.items()], path)

@@ -1,15 +1,19 @@
-# CLI: fetch Alpaca history, run the walk-forward backtest, or print the
-# current hedged sector targets. No orders are ever submitted.
+# CLI: fetch Alpaca history, collect forward-only feeds, score with Jev,
+# run the walk-forward backtest, or print current hedged sector targets.
+# No orders are ever submitted.
 import argparse
 
 import pandas as pd
 
 from news_signal.alpaca_data import fetch_closes, fetch_news
 from news_signal.config import (alpaca_keys, load_sector_map, load_settings,
-                                resolve)
+                                resolve, secret)
+from news_signal.jev import score_articles
+from news_signal.labels import split_symbols
 from news_signal.live import live_targets
 from news_signal.research import run_research
 from news_signal.rss import update_archive
+from news_signal.yahoo import update_yahoo_archive
 
 
 def fetch(settings, sector_of, start):
@@ -27,6 +31,20 @@ def fetch(settings, sector_of, start):
     return news, closes
 
 
+def collect(settings, sector_of):
+    # Forward-only feeds; run daily so the archives become usable history
+    data = resolve(settings['data_directory'])
+    rss = update_archive(settings['rss_feeds'], data / 'rss_archive.csv')
+    cfg = settings['yahoo']
+    tickers = (sorted(sector_of) if cfg['tickers'] == 'sector_map'
+               else cfg['tickers'])
+    yahoo = update_yahoo_archive(tickers, cfg['news_count'],
+                                 cfg['pause_seconds'],
+                                 data / 'yahoo_archive.csv')
+    print(f'archives: {len(rss)} RSS, {len(yahoo)} Yahoo articles')
+    return pd.concat([rss, yahoo], ignore_index=True)
+
+
 def load_cache(settings):
     data = resolve(settings['data_directory'])
     news = pd.concat([pd.read_csv(p, keep_default_na=False)
@@ -39,24 +57,43 @@ def load_cache(settings):
     return news.drop_duplicates('id'), closes
 
 
+def jev_cache(settings):
+    return resolve(settings['data_directory']) / 'jev_scores.csv'
+
+
+def score_jev(settings, sector_of):
+    cfg = settings['jev']
+    news, _ = load_cache(settings)
+    news = news[news['created_at'] >= pd.Timestamp(cfg['start'], tz='UTC')]
+    if settings['sp500_tagged_only']:
+        news = news[news['symbols'].map(
+            lambda s: any(t in sector_of for t in split_symbols(s)))]
+    key = secret(cfg['api_key_env'], settings['env_files'])
+    print(f'{len(news)} articles in the Jev window')
+    score_articles(news, key, settings['sector_names'], cfg,
+                   jev_cache(settings))
+
+
 def backtest(settings, sector_of):
     news, closes = load_cache(settings)
-    out = run_research(news, closes, sector_of, settings)
+    path = jev_cache(settings)
+    jev = pd.read_csv(path, dtype={'id': str}) if path.exists() else None
+    out = run_research(news, closes, sector_of, settings, jev)
     reports = resolve(settings['report_directory'])
     reports.mkdir(parents=True, exist_ok=True)
-    for name in ('summary', 'daily', 'diagnostics', 'weights'):
+    for name in ('summary', 'daily', 'diagnostics', 'weights', 'classifier'):
         out[name].to_csv(reports / f'{name}.csv')
-    print('Classifier (out of sample):', out['classifier'])
+    print('Classifiers (out of sample):')
+    print(out['classifier'].round(4).to_string())
     print(out['summary'].round(4).to_string())
 
 
 def live(settings, sector_of):
-    data = resolve(settings['data_directory'])
     start = (pd.Timestamp.now() - pd.DateOffset(months=1)).strftime('%Y-%m')
     fetch(settings, sector_of, start + '-01')
-    rss = update_archive(settings['rss_feeds'], data / 'rss_archive.csv')
+    forward = collect(settings, sector_of)
     news, closes = load_cache(settings)
-    out = live_targets(news, rss, closes, sector_of, settings)
+    out = live_targets(news, forward, closes, sector_of, settings)
     reports = resolve(settings['report_directory'])
     reports.mkdir(parents=True, exist_ok=True)
     out.to_csv(reports / 'live_targets.csv')
@@ -65,15 +102,14 @@ def live(settings, sector_of):
     print(f"Net SPY hedge: {out['spy_hedge'].sum():.4f}")
 
 
+COMMANDS = {'fetch': lambda s, m: fetch(s, m, s['start']),
+            'collect': collect, 'jev': score_jev, 'backtest': backtest,
+            'live': live}
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='News sector signal')
-    parser.add_argument('command', choices=['fetch', 'backtest', 'live'])
+    parser.add_argument('command', choices=list(COMMANDS))
     args = parser.parse_args()
     settings = load_settings()
-    sector_of = load_sector_map(resolve(settings['sector_map_path']))
-    if args.command == 'fetch':
-        fetch(settings, sector_of, settings['start'])
-    elif args.command == 'backtest':
-        backtest(settings, sector_of)
-    else:
-        live(settings, sector_of)
+    COMMANDS[args.command](settings,
+                           load_sector_map(resolve(settings['sector_map_path'])))

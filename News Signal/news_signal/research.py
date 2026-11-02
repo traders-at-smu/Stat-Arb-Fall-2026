@@ -8,6 +8,7 @@ from news_signal.labels import (assign_session, sector_labels, split_symbols,
                                 tone_labels)
 from news_signal.news_model import walk_forward
 from news_signal.signal import sector_scores, target_weights
+from news_signal.variants import signal_variants
 
 
 def prepare_articles(news, sessions, sector_of, returns, settings):
@@ -60,7 +61,17 @@ def classifier_accuracy(scored, articles, sectors):
             'scored_articles': len(scored)}
 
 
-def run_research(news, closes, sector_of, settings):
+def jev_by_article(articles, jev_scores):
+    # Cached Jev answers are keyed by article id; re-key to article rows
+    if jev_scores is None or jev_scores.empty:
+        return None
+    ids = articles['id'].astype(str).rename('id').reset_index()
+    jev = ids.merge(jev_scores.assign(id=jev_scores['id'].astype(str)),
+                    on='id')
+    return jev.set_index('index').drop(columns='id')
+
+
+def run_research(news, closes, sector_of, settings, jev_scores=None):
     returns = closes.pct_change().iloc[1:]
     sessions = returns.index
     spy = returns[settings['benchmark']]
@@ -68,25 +79,41 @@ def run_research(news, closes, sector_of, settings):
     sectors = list(settings['sector_etfs'])
 
     articles = prepare_articles(news, sessions, sector_of, returns, settings)
-    scored = walk_forward(articles, sessions, settings['classifier'], sectors)
-    weights = sector_weights(scored, sessions, settings)
-    live = sessions >= scored['session'].min()
-
-    summary, daily, diagnostics = {}, {}, []
+    bow = walk_forward(articles, sessions, settings['classifier'], sectors)
+    variants = signal_variants(bow, jev_by_article(articles, jev_scores),
+                               sectors, settings['jev'])
+    # Jev-based variants are compared with bow over their shared window
+    if len(variants) > 1:
+        variants['bow_jev_window'] = bow[bow['session'] >= variants[
+            'jev']['session'].min()]
+    betas = {}
     for method in settings['hedge_methods']:
-        betas = betas_for(etf_returns, spy, method, settings).iloc[:-1]
-        betas.index = sessions
-        result = run_backtest(weights, etf_returns, spy, betas,
-                              settings['cost_bps'])[live]
-        summary[method] = {**performance(result['net'], spy[live]),
-                           'avg_turnover': result['turnover'].mean()}
-        daily[method] = result['net']
-        diagnostics.append(hedge_diagnostics(
-            etf_returns[live], spy[live], betas[live]).assign(method=method))
+        betas[method] = betas_for(etf_returns, spy, method, settings).iloc[:-1]
+        betas[method].index = sessions
+
+    summary, daily, weights = {}, {}, {}
+    for name, scored in variants.items():
+        live = sessions >= scored['session'].min()
+        weights[name] = sector_weights(scored, sessions, settings)[live]
+        for method, beta in betas.items():
+            result = run_backtest(weights[name], etf_returns[live], spy[live],
+                                  beta[live], settings['cost_bps'])
+            summary[(name, method)] = {
+                **performance(result['net'], spy[live]),
+                'avg_turnover': result['turnover'].mean(),
+                'start': sessions[live][0].date(), 'sessions': live.sum()}
+            daily[f'{name}:{method}'] = result['net']
+    first = sessions >= bow['session'].min()
+    diagnostics = pd.concat([
+        hedge_diagnostics(etf_returns[first], spy[first],
+                          beta[first]).assign(method=method)
+        for method, beta in betas.items()])
+    accuracy = {name: classifier_accuracy(variants[name], articles, sectors)
+                for name in ('bow', 'jev') if name in variants}
     return {
         'summary': pd.DataFrame(summary).T,
         'daily': pd.DataFrame(daily),
-        'diagnostics': pd.concat(diagnostics),
-        'weights': weights[live],
-        'classifier': classifier_accuracy(scored, articles, sectors),
+        'diagnostics': diagnostics,
+        'weights': pd.concat(weights, axis=1),
+        'classifier': pd.DataFrame(accuracy).T,
     }
