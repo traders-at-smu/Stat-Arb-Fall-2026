@@ -127,5 +127,28 @@
     "50": "Communication services: media, telecom, internet platforms",
     "55": "Utilities: electric, gas and water utilities",
     "60": "Real estate: REITs and property"
+  },
+  "event_study": {
+    "hedge": "kalman",
+    "horizons": [
+      1,
+      2,
+      3,
+      5,
+      10
+    ],
+    "regression_horizon": 5,
+    "tone_bins": [
+      -1.01,
+      -0.6,
+      -0.2,
+      0.2,
+      0.6,
+      1.01
+    ],
+    "reaction_quantiles": 5,
+    "sector_min_weight": 1.0,
+    "min_obs": 20,
+    "sector_min_obs": 6
   }
 }

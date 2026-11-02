@@ -12,6 +12,7 @@ from news_signal.jev import score_articles
 from news_signal.labels import split_symbols
 from news_signal.live import live_targets
 from news_signal.research import run_research
+from news_signal.reversion import run_reversion
 from news_signal.rss import update_archive
 from news_signal.yahoo import update_yahoo_archive
 
@@ -88,6 +89,18 @@ def backtest(settings, sector_of):
     print(out['summary'].round(4).to_string())
 
 
+def events(settings, sector_of):
+    news, closes = load_cache(settings)
+    jev = pd.read_csv(jev_cache(settings), dtype={'id': str})
+    out = run_reversion(news, closes, sector_of, settings, jev)
+    reports = resolve(settings['report_directory']) / 'events'
+    reports.mkdir(parents=True, exist_ok=True)
+    for name, table in out.items():
+        table.to_csv(reports / f'{name}.csv')
+        if name != 'events':
+            print(f'\n== {name}\n{table.round(4).to_string()}')
+
+
 def live(settings, sector_of):
     start = (pd.Timestamp.now() - pd.DateOffset(months=1)).strftime('%Y-%m')
     fetch(settings, sector_of, start + '-01')
@@ -104,7 +117,7 @@ def live(settings, sector_of):
 
 COMMANDS = {'fetch': lambda s, m: fetch(s, m, s['start']),
             'collect': collect, 'jev': score_jev, 'backtest': backtest,
-            'live': live}
+            'events': events, 'live': live}
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='News sector signal')
