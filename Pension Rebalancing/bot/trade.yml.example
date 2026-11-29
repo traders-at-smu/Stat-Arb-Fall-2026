@@ -1,0 +1,63 @@
+name: Pension rebalancing bot
+
+on:
+  schedule:
+    # Weekdays every 30 min, 13:05-20:35 UTC. The script acts only while the market is open,
+    # so extra runs do nothing. Several runs cover winter/summer time and half-days.
+    - cron: "5,35 13-20 * * 1-5"
+    # Daily Discord report after the close (4:37pm EST / 5:37pm EDT)
+    - cron: "37 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (print orders, place nothing)"
+        default: "true"
+      force:
+        description: "Ignore the time window (for testing)"
+        default: "true"
+      mode:
+        description: "trade or report"
+        default: "trade"
+      pretend:
+        description: "none, signal (enter today), or exit (dry-run practice)"
+        default: "none"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pension-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run strategy
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          MODE: ${{ github.event.schedule == '37 21 * * 1-5' && 'report' || github.event.inputs.mode || 'trade' }}
+          ENTRY_DAYS: "5"
+          POSITION_USD: "10000"
+          MIN_GAP: "0"
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          FORCE: ${{ github.event.inputs.force || 'false' }}
+          PRETEND: ${{ github.event.inputs.pretend || 'none' }}
+        run: python pension_rebalance.py
+      - name: Save trade log
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          if [ -f trade_log.csv ] && [ -n "$(git status --porcelain trade_log.csv)" ]; then
+            git config user.name "pension-bot"
+            git config user.email "pension-bot@users.noreply.github.com"
+            git add trade_log.csv
+            git commit -m "Trade log update"
+            git push
+          fi
